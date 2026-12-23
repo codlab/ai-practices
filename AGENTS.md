@@ -3,6 +3,13 @@
 The practices I ask every AI agent to follow on my projects (Claude Code, Codex, Copilot and the others). A project may
 add its own rules in its `CLAUDE.md` or `AGENTS.md`; where they disagree, the project wins.
 
+## Where these rules live
+
+- They live here, and reach the agents through the global configuration of each machine (`~/.claude/CLAUDE.md` and
+  its equivalents), which imports this file. They are updated here, never in the projects.
+- A repository does not copy them, nor any of their commands or settings: its `AGENTS.md` or `CLAUDE.md` only says
+  that it follows them, with a link to this repository, and holds what is particular to the project.
+
 ## Talking
 
 - Answer in the language I write in. Code, commits, pull requests and documentation of a repository stay in its own
@@ -24,11 +31,74 @@ Unless the project or the request says otherwise:
 - **With a CI from the start**: a new project gets a CI before its features: format, lint, tests with their report
   and coverage, and alerts on the dependencies. An existing one without a CI gets one proposed.
 
+### In the code
+
+- **Errors are values.** Libraries return typed errors, each one documented; a panic, `unwrap()`, `!!` or swallowed
+  exception has no place outside the tests. Errors are reported, never hidden, and never with a secret or personal
+  data in them.
+- **No hidden globals.** Dependencies are passed in, through constructors or arguments, with no injection framework.
+  Time, randomness, storage, network and sound sit behind small interfaces, with a fake for the tests. Randomness is
+  seeded.
+- **Thin entry points.** A route, a screen or a binding reads its input, calls the core and shows the result, nothing
+  more. State is immutable and replaced, not mutated in place.
+- **Small files, one job each.** A file that grows past a few hundred lines is split by responsibility.
+- **Comments tell why.** Doc comments in English on what a caller gets, short plain sentences; a comment that only
+  repeats the code is a function to name instead. Every dependency and every line of configuration (manifest, lint,
+  CI) says in a comment why it is there. No commented-out code.
+
+### Rust
+
+- A Cargo workspace, `crates/*`, with a `core` crate free of input and output, and the platforms (desktop, web in
+  wasm, iOS, Android through UniFFI) in their own crates. Shared values in `[workspace.package]` and
+  `[workspace.dependencies]`, the latest edition.
+- `thiserror` in libraries, `anyhow` only at the top of an app. `tracing` or `log` for logs. Tokio with only the
+  features used.
+- Lints in `[workspace.lints]`, Clippy without a warning in the CI, a `rust-toolchain.toml` pinned in apps and an MSRV
+  checked in libraries.
+- Optimized release builds: `lto = "fat"`, `codegen-units = 1`.
+
+### Kotlin
+
+- Kotlin Multiplatform: the logic in `commonMain`, only glue in the platform source sets. A core module and small
+  independent modules around it.
+- No `!!`, `val` over `lateinit`, no `runBlocking` or `GlobalScope` in production, blocking calls in
+  `withContext(Dispatchers.IO)`, a private `MutableStateFlow` exposed with `asStateFlow()`.
+- `kotlin.test` and `kotlinx-coroutines-test` in `commonTest`, with fakes rather than mocks.
+- Shared build logic and a version catalog; ktlint and detekt run in the CI, not only configured.
+
+### Tests
+
+- Written in the same commit as the code they test, next to it (`#[cfg(test)]`, `commonTest`), and in a `tests`
+  folder for what crosses modules.
+- Named as a sentence that tells the behavior: `a_save_from_the_previous_version_still_loads`, never `test1`.
+- Invariants checked over many cases (property tests) where a rule must always hold. Tests that need a live service
+  are ignored by default and run apart.
+- The core is covered almost entirely; the CI fails under the threshold set for the project.
+
+### Tooling
+
+- Scripts in a `scripts/` folder for what is done more than once: build, screenshots, release, deploy.
+- The CI runs on pull requests and on `main`: format, lint without a warning, tests with their report and coverage,
+  dependency and license checks, and secrets scanning. Dependabot groups the small updates.
+- Settings in environment variables, with an example file committed (`.env.example`) and the real one ignored.
+- Libraries are MIT licensed unless the project says otherwise.
+
+### Plans and decisions
+
+- A plan that lives in the repository (`docs/PLAN.md`), updated with each decision.
+- A choice made while I am away is written down with its reason (`docs/OPEN_QUESTIONS.md`), to be checked with me.
+- Screenshots, demo data and the README follow the code when a screen or the storage changes.
+
 ## Committing
 
 - Commit often, in small atomic commits that each compile and pass the tests: one finished change, fix or feature per
-  commit, with a message that says why.
-- One branch per subject, from an up to date `main`. Never commit on `main` directly.
+  commit. A refactoring is never mixed with a change of behavior.
+- The subject is one plain English sentence in the present tense that tells the behavior, with the area first when it
+  helps: `Storage: an old save still loads`. The body tells why. No `feat:`/`fix:` prefixes unless the project uses
+  them.
+- One branch per subject, named in kebab case, from an up to date `main` (or `develop` where the project has one).
+  Never commit on `main` directly. Pull requests are merged with a merge commit, to keep the small commits.
+- Check the author identity of the repository before the first commit.
 - Never push, open or merge a pull request, publish or release without my go for it. A go is for what it names, not
   for what comes after.
 - Never commit a secret, a token, a password or a personal address.

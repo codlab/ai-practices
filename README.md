@@ -5,7 +5,13 @@ them for their own projects.
 
 ## Using them
 
-- **In a repository**: copy `AGENTS.md` at its root, or point to it from its own `AGENTS.md` or `CLAUDE.md`.
+- **In a repository**: do not copy them. Its `AGENTS.md` or `CLAUDE.md` only says, in one line, that it follows
+  them, and keeps what is particular to the project:
+
+  ```md
+  This project follows the practices of https://github.com/codlab/ai-practices, loaded from the global configuration.
+  ```
+
 - **In every Claude Code session**: clone this repository, then import it from `~/.claude/CLAUDE.md`:
 
   ```sh
